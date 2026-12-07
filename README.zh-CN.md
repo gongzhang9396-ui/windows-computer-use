@@ -17,6 +17,7 @@
 [![Tests](https://img.shields.io/badge/Unit%20Tests-23%20Passed-22C55E)](tests/test_core.py)
 [![Release](https://img.shields.io/badge/Release-v0.5.0-6366F1)](https://github.com/gongzhang9396-ui/windows-computer-use/releases/tag/v0.5.0)
 [![License MIT](https://img.shields.io/badge/License-MIT-F59E0B)](LICENSE)
+[![Glama MCP Server](https://glama.ai/mcp/servers/gongzhang9396-ui/windows-computer-use/badges/score.svg)](https://glama.ai/mcp/servers/gongzhang9396-ui/windows-computer-use)
 
 ---
 
@@ -85,7 +86,30 @@
 
 ## 快速开始
 
-### 1. 安装依赖（Windows 10/11 + Python 3.11+）
+### 方式 A：`uvx` 零克隆一键启动（推荐）
+
+如果你的 Windows 10/11 已安装 [`uv`](https://docs.astral.sh/uv/)，无需手动 `git clone` 和建虚拟环境，直接在 MCP 客户端（Antigravity / Claude Desktop / Cursor / VS Code）里粘贴即可：
+
+```json
+{
+  "mcpServers": {
+    "windows-computer-use": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git+https://github.com/gongzhang9396-ui/windows-computer-use",
+        "windows-computer-use"
+      ],
+      "env": {
+        "PYTHONIOENCODING": "utf-8",
+        "PYTHONUTF8": "1"
+      }
+    }
+  }
+}
+```
+
+### 方式 B：本地源码安装（`pip`，Windows 10/11 + Python 3.11+）
 
 ```powershell
 git clone https://github.com/gongzhang9396-ui/windows-computer-use.git
@@ -103,9 +127,7 @@ pip install -e ".[demo]"
 
 > 如需录屏或混音出片，请确保系统 PATH 中已安装 `ffmpeg`（例如 `winget install Gyan.FFmpeg`）。
 
-### 2. 配置为 MCP Server
-
-参考 [`plugin/mcp_config.json`](plugin/mcp_config.json)，在你的 MCP 客户端（如 Antigravity / Claude Desktop / Cursor）中注册：
+参考 [`plugin/mcp_config.json`](plugin/mcp_config.json)，在 MCP 客户端中指向本地虚拟环境：
 
 ```json
 {
@@ -121,6 +143,14 @@ pip install -e ".[demo]"
   }
 }
 ```
+
+### Glama MCP 目录页面
+
+`windows-computer-use` 已收录于 **[Glama MCP Server Directory](https://glama.ai/mcp/servers/gongzhang9396-ui/windows-computer-use)**，你可以在线查看工具列表与评分，并通过 [Glama MCP Inspector](https://glama.ai/mcp/inspector) 预览服务信息：
+
+<a href="https://glama.ai/mcp/servers/gongzhang9396-ui/windows-computer-use">
+  <img width="380" height="200" src="https://glama.ai/mcp/servers/gongzhang9396-ui/windows-computer-use/badges/card.svg" alt="windows-computer-use MCP server" />
+</a>
 
 ### 3. （可选）配置本地 TTS 密钥（严禁写入仓库）
 

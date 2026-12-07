@@ -6,18 +6,43 @@ build-backend = "hatchling.build"
 name = "windows-computer-use"
 version = "0.5.0"
 license = "MIT"
+readme = "README.md"
 description = "Windows Desktop Computer Use v0.5 (DPI-aware hybrid UIA/WinRT OCR + lightweight icon matching + fast <40ms observe + zero-OCR modal handling + local region waits + Win32 relative mouse + stateful desktop_run_code)."
 requires-python = ">=3.11"
+keywords = [
+    "mcp",
+    "model-context-protocol",
+    "windows",
+    "computer-use",
+    "desktop-automation",
+    "uia",
+    "winrt-ocr",
+    "ai-agent",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Win32 (MS Windows)",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: Microsoft :: Windows :: Windows 10",
+    "Operating System :: Microsoft :: Windows :: Windows 11",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Testing",
+    "Topic :: Utilities",
+]
 dependencies = [
     "mcp>=1.6.0",
     "mss>=10.0.0",
     "pillow>=11.0.0",
-    "comtypes>=1.4.8",
-    "winrt-runtime>=3.0.0",
-    "winrt-Windows.Media.Ocr>=3.0.0",
-    "winrt-Windows.Graphics.Imaging>=3.0.0",
-    "winrt-Windows.Storage.Streams>=3.0.0",
-    "winrt-Windows.Globalization>=3.0.0",
+    "comtypes>=1.4.8; sys_platform == 'win32'",
+    "winrt-runtime>=3.0.0; sys_platform == 'win32'",
+    "winrt-Windows.Media.Ocr>=3.0.0; sys_platform == 'win32'",
+    "winrt-Windows.Graphics.Imaging>=3.0.0; sys_platform == 'win32'",
+    "winrt-Windows.Storage.Streams>=3.0.0; sys_platform == 'win32'",
+    "winrt-Windows.Globalization>=3.0.0; sys_platform == 'win32'",
 ]
 
 [project.optional-dependencies]
@@ -25,7 +50,14 @@ demo = [
     "python-docx>=1.1.0",
 ]
 
+[project.urls]
+Homepage = "https://github.com/gongzhang9396-ui/windows-computer-use"
+Repository = "https://github.com/gongzhang9396-ui/windows-computer-use"
+Issues = "https://github.com/gongzhang9396-ui/windows-computer-use/issues"
+Glama = "https://glama.ai/mcp/servers/gongzhang9396-ui/windows-computer-use"
+
 [project.scripts]
+windows-computer-use = "win_cu.mcp_server:main"
 win-cu = "win_cu.cli:main"
 win-cu-mcp = "win_cu.mcp_server:main"
 

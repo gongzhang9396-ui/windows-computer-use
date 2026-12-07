@@ -17,6 +17,7 @@
 [![Tests](https://img.shields.io/badge/Unit%20Tests-23%20Passed-22C55E)](tests/test_core.py)
 [![Release](https://img.shields.io/badge/Release-v0.5.0-6366F1)](https://github.com/gongzhang9396-ui/windows-computer-use/releases/tag/v0.5.0)
 [![License MIT](https://img.shields.io/badge/License-MIT-F59E0B)](LICENSE)
+[![Glama MCP Server](https://glama.ai/mcp/servers/gongzhang9396-ui/windows-computer-use/badges/score.svg)](https://glama.ai/mcp/servers/gongzhang9396-ui/windows-computer-use)
 
 ---
 
@@ -85,7 +86,30 @@ Measured live on Windows 10/11 (`1920×1040`) across both native UIA apps (Calcu
 
 ## Quick Start
 
-### 1. Install (Windows 10/11 + Python 3.11+)
+### Option A: Zero-Clone Run via `uvx` (Recommended)
+
+If you have [`uv`](https://docs.astral.sh/uv/) installed on Windows 10/11, add this directly to your MCP client (Antigravity, Claude Desktop, Cursor, VS Code) with no manual `git clone` or `.venv`:
+
+```json
+{
+  "mcpServers": {
+    "windows-computer-use": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git+https://github.com/gongzhang9396-ui/windows-computer-use",
+        "windows-computer-use"
+      ],
+      "env": {
+        "PYTHONIOENCODING": "utf-8",
+        "PYTHONUTF8": "1"
+      }
+    }
+  }
+}
+```
+
+### Option B: Local Editable Install (`pip`, Windows 10/11 + Python 3.11+)
 
 ```powershell
 git clone https://github.com/gongzhang9396-ui/windows-computer-use.git
@@ -103,9 +127,7 @@ pip install -e ".[demo]"
 
 > If you plan to use optional video recording or audio muxing, make sure `ffmpeg` is on your `PATH` (e.g. `winget install Gyan.FFmpeg`).
 
-### 2. Register as an MCP Server
-
-See [`plugin/mcp_config.json`](plugin/mcp_config.json) to register in your MCP client (Antigravity, Claude Desktop, Cursor, etc.):
+Register the local virtual environment in [`plugin/mcp_config.json`](plugin/mcp_config.json) or your MCP client:
 
 ```json
 {
@@ -121,6 +143,17 @@ See [`plugin/mcp_config.json`](plugin/mcp_config.json) to register in your MCP c
   }
 }
 ```
+
+### Glama MCP Directory Listing
+
+`windows-computer-use` is listed on the **[Glama MCP Server Directory](https://glama.ai/mcp/servers/gongzhang9396-ui/windows-computer-use)**, where you can:
+
+- browse the server's tools, metadata, and quality score
+- inspect and test MCP capabilities online using [Glama MCP Inspector](https://glama.ai/mcp/inspector)
+
+<a href="https://glama.ai/mcp/servers/gongzhang9396-ui/windows-computer-use">
+  <img width="380" height="200" src="https://glama.ai/mcp/servers/gongzhang9396-ui/windows-computer-use/badges/card.svg" alt="windows-computer-use MCP server" />
+</a>
 
 ### 3. (Optional) Local TTS Credentials (Never Committed)
 
