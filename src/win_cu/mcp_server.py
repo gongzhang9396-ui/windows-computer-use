@@ -1,19 +1,39 @@
-"""Antigravity / MCP stdio server for Windows Desktop Computer Use (mcp 2.x)."""
+"""Antigravity / MCP stdio server for Windows Desktop Computer Use (mcp 1.x / 2.x)."""
 
 from __future__ import annotations
 
 import base64
 import json
+import sys
 import time
 from typing import Any
 
-from mcp.server.mcpserver import MCPServer
+try:
+    from mcp.server.mcpserver import MCPServer
+except ImportError:  # pragma: no cover - fallback for mcp 1.x FastMCP
+    from mcp.server.fastmcp import FastMCP as MCPServer  # type: ignore[assignment]
 from mcp.types import ImageContent, TextContent
 
-from .code_runtime import API_REFERENCE_DOC, PersistentCodeRuntime
-from .engine import DesktopEngine
-from .input_driver import EmergencyStopError
 from .models import Observation
+
+if sys.platform == "win32":
+    from .code_runtime import API_REFERENCE_DOC, PersistentCodeRuntime
+    from .engine import DesktopEngine
+    from .input_driver import EmergencyStopError
+else:  # pragma: no cover - allow schema inspection (e.g. Glama Linux container)
+    API_REFERENCE_DOC = "windows-computer-use requires Windows 10/11 to execute desktop actions."
+
+    class EmergencyStopError(RuntimeError):
+        pass
+
+    class _NonWindowsStub:
+        def __getattr__(self, name: str) -> Any:
+            def _raise(*_args: Any, **_kwargs: Any) -> Any:
+                raise RuntimeError("windows-computer-use requires Windows 10/11 (Win32/UIA/WinRT).")
+            return _raise
+
+    DesktopEngine = _NonWindowsStub  # type: ignore[misc,assignment]
+    PersistentCodeRuntime = lambda _eng: _NonWindowsStub()  # type: ignore[misc,assignment]
 
 mcp = MCPServer(
     name="windows-computer-use",
