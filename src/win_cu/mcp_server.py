@@ -6,15 +6,20 @@ import base64
 import json
 import sys
 import time
-from typing import Any
+from typing import Any, NoReturn
 
 try:
     from mcp.server.mcpserver import MCPServer
+    from mcp.server.mcpserver.exceptions import ToolError
+    _MCP_V1 = False
 except ImportError:  # pragma: no cover - fallback for mcp 1.x FastMCP
     from mcp.server.fastmcp import FastMCP as MCPServer  # type: ignore[assignment]
+    from mcp.server.fastmcp.exceptions import ToolError
+    _MCP_V1 = True
 from mcp.types import ImageContent, TextContent
 
 from .models import Observation
+from .mcp_dispatch import DesktopDispatcher
 
 if sys.platform == "win32":
     from .code_runtime import API_REFERENCE_DOC, PersistentCodeRuntime
@@ -45,11 +50,34 @@ mcp = MCPServer(
         "Use `desktop_demo` (or `cua.demo`) to record human-paced tutorials with cubic Bezier mouse glides, "
         "StackShot-style red-box numbered screenshots, SRT subtitles, Word manuals, and optional ffmpeg MP4. "
         "Physical kill-switch: move mouse to top-left corner or press Pause / Ctrl+Alt+Shift+Q."
+        " This server's cua API is synchronous Python, not Harness native JavaScript. "
+        "First call desktop_run_code(get_api_reference=True). Prefer UIA/OCR text grounding, "
+        "explicit coordinate spaces and verification after changes. Use include_image=False "
+        "for text-only models; screenshots require image input support. Python variables and "
+        "target windows are shared within this server process and reset on restart. Run only "
+        "one workflow per desktop. Calls are serialized; cancellation/timeouts are cooperative "
+        "and cannot interrupt a blocking native call until it returns. Python is not sandboxed."
     ),
 )
 
 _engine = DesktopEngine()
 _runtime = PersistentCodeRuntime(_engine)
+
+
+def _release_inputs() -> None:
+    if sys.platform == "win32":
+        from .input_driver import release_all_held_inputs
+        release_all_held_inputs()
+
+
+_dispatcher = DesktopDispatcher(_release_inputs, interruption_error=ToolError)
+
+
+def _desktop_tool():
+    def register(fn):
+        mcp.tool()(_dispatcher.wrap(fn))
+        return fn  # Keep the synchronous Python API and its signature intact.
+    return register
 
 
 def _obs_to_blocks(
@@ -89,12 +117,13 @@ def _post_action_blocks(
     return _obs_to_blocks(obs, prefix=summary, uia_diff_only=uia_diff_only, include_image=True)
 
 
-def _err(exc: Exception) -> list[TextContent]:
+def _err(exc: Exception) -> NoReturn:
     prefix = "[EMERGENCY_STOP] " if isinstance(exc, EmergencyStopError) else "[ERROR] "
-    return [TextContent(type="text", text=f"{prefix}{exc}")]
+    # Both MCP SDK generations map ToolError to a standard isError result.
+    raise ToolError(f"{prefix}{exc}") from exc
 
 
-@mcp.tool()
+@_desktop_tool()
 def desktop_windows(
     action: str = "list",
     hwnd: int | None = None,
@@ -163,7 +192,7 @@ def desktop_windows(
         return _err(exc)
 
 
-@mcp.tool()
+@_desktop_tool()
 def desktop_observe(
     scope: str = "window",
     hwnd: int | None = None,
@@ -228,7 +257,7 @@ def desktop_observe(
         return _err(exc)
 
 
-@mcp.tool()
+@_desktop_tool()
 def desktop_find_text(
     query: str,
     region: list[float] | None = None,
@@ -269,7 +298,7 @@ def desktop_find_text(
         return _err(exc)
 
 
-@mcp.tool()
+@_desktop_tool()
 def desktop_click_text(
     query: str,
     occurrence: int = 1,
@@ -323,7 +352,7 @@ def desktop_click_text(
         return _err(exc)
 
 
-@mcp.tool()
+@_desktop_tool()
 def desktop_wait_text(
     query: str,
     region: list[float] | None = None,
@@ -362,7 +391,7 @@ def desktop_wait_text(
         return _err(exc)
 
 
-@mcp.tool()
+@_desktop_tool()
 def desktop_click(
     element_id: int | None = None,
     x: float | None = None,
@@ -406,7 +435,7 @@ def desktop_click(
         return _err(exc)
 
 
-@mcp.tool()
+@_desktop_tool()
 def desktop_type(
     text: str,
     element_id: int | None = None,
@@ -446,7 +475,7 @@ def desktop_type(
         return _err(exc)
 
 
-@mcp.tool()
+@_desktop_tool()
 def desktop_hotkey(
     keys: str,
     observe_after: bool = True,
@@ -460,7 +489,7 @@ def desktop_hotkey(
         return _err(exc)
 
 
-@mcp.tool()
+@_desktop_tool()
 def desktop_drag(
     from_element_id: int | None = None,
     from_x: float | None = None,
@@ -497,7 +526,7 @@ def desktop_drag(
         return _err(exc)
 
 
-@mcp.tool()
+@_desktop_tool()
 def desktop_scroll(
     delta_y: int = 0,
     delta_x: int = 0,
@@ -526,7 +555,7 @@ def desktop_scroll(
         return _err(exc)
 
 
-@mcp.tool()
+@_desktop_tool()
 def desktop_batch(
     actions: list[dict[str, Any]],
     observe_after: bool = True,
@@ -555,7 +584,7 @@ def desktop_batch(
         return _err(exc)
 
 
-@mcp.tool()
+@_desktop_tool()
 def desktop_wait(
     mode: str = "stable",
     timeout_s: float = 10.0,
@@ -584,7 +613,7 @@ def desktop_wait(
         return _err(exc)
 
 
-@mcp.tool()
+@_desktop_tool()
 def desktop_clipboard(
     action: str = "get",
     text: str | None = None,
@@ -597,10 +626,11 @@ def desktop_clipboard(
         return _err(exc)
 
 
-@mcp.tool()
+@_desktop_tool()
 def desktop_run_code(
     code: str = "",
     get_api_reference: bool = False,
+    timeout_s: float = 120.0,
 ) -> list[TextContent | ImageContent]:
     """Run persistent Python code with the pre-loaded `cua` desktop automation object (DeepSeek-style PTC).
 
@@ -609,12 +639,14 @@ def desktop_run_code(
     Call `inspect(*values)` inside your script to project ONLY selected text or screenshots back.
     On error, all held keys/mouse buttons are automatically released in reverse order.
     Pass `get_api_reference=True` to print the concise `cua` Python API cheat sheet.
+    timeout_s: Cooperative Python execution budget, greater than 0 and at most 600 seconds.
+        Defaults to 120; native blocking calls cannot be interrupted until they return.
     """
     try:
         if get_api_reference or not code.strip():
             return [TextContent(type="text", text=API_REFERENCE_DOC)]
 
-        res = _runtime.run(code)
+        res = _runtime.run(code, timeout_s=timeout_s)
         parts: list[str] = []
         status = "OK" if res.ok else "ERROR"
         parts.append(f"[{status}] desktop_run_code finished in {res.elapsed_ms}ms")
@@ -632,6 +664,8 @@ def desktop_run_code(
                 "Call cua.release_held() or desktop_reset() when done."
             )
 
+        if not res.ok:
+            raise ToolError("\n".join(parts))
         blocks: list[TextContent | ImageContent] = [TextContent(type="text", text="\n".join(parts))]
         for img_bytes, mime in res.inspected_images:
             b64 = base64.b64encode(img_bytes).decode("ascii")
@@ -641,7 +675,7 @@ def desktop_run_code(
         return _err(exc)
 
 
-@mcp.tool()
+@_desktop_tool()
 def desktop_reset() -> list[TextContent]:
     """Reset the persistent `desktop_run_code` session, release all held keys/mouse buttons, and stop any active demo."""
     try:
@@ -650,7 +684,7 @@ def desktop_reset() -> list[TextContent]:
         return _err(exc)
 
 
-@mcp.tool()
+@_desktop_tool()
 def desktop_demo(
     action: str = "status",
     output_dir: str | None = None,
@@ -731,8 +765,45 @@ def desktop_demo(
         return _err(exc)
 
 
+async def _run_legacy_stdio() -> None:
+    """MCP 1.x waits for active requests on EOF; signal the worker first."""
+    import anyio
+    from anyio.abc import ObjectReceiveStream
+    from mcp.server.stdio import stdio_server
+
+    async with stdio_server() as (read_stream, write_stream):
+        class CancelOnEOF(ObjectReceiveStream):
+            async def receive(self):
+                try:
+                    return await read_stream.receive()
+                except anyio.EndOfStream:
+                    _dispatcher.cancel_all()
+                    scope.cancel()  # Do not send late results to a closed session.
+                    raise
+
+            async def aclose(self):
+                _dispatcher.cancel_all()
+                await read_stream.aclose()
+
+        # Same low-level entry point as FastMCP.run_stdio_async, with EOF relay.
+        with anyio.CancelScope() as scope:
+            await mcp._mcp_server.run(
+                CancelOnEOF(), write_stream, mcp._mcp_server.create_initialization_options()
+            )
+
+
 def main() -> None:
-    mcp.run(transport="stdio")
+    try:
+        if _MCP_V1:
+            import anyio
+            anyio.run(_run_legacy_stdio)
+        else:
+            mcp.run(transport="stdio")
+    finally:
+        # Wait for cancelled work to unwind before resetting shared state.
+        _dispatcher.close()
+        if sys.platform == "win32":
+            _runtime.reset()
 
 
 if __name__ == "__main__":

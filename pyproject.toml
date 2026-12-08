@@ -34,7 +34,7 @@ classifiers = [
     "Topic :: Utilities",
 ]
 dependencies = [
-    "mcp>=1.6.0",
+    "mcp>=1.16.0",
     "mss>=10.0.0",
     "pillow>=11.0.0",
     "comtypes>=1.4.8; sys_platform == 'win32'",
@@ -60,6 +60,7 @@ Glama = "https://glama.ai/mcp/servers/gongzhang9396-ui/windows-computer-use"
 windows-computer-use = "win_cu.mcp_server:main"
 win-cu = "win_cu.cli:main"
 win-cu-mcp = "win_cu.mcp_server:main"
+win-cu-dsh-config = "win_cu.dsh_config:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/win_cu"]

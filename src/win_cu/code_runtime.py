@@ -17,6 +17,7 @@ from PIL import Image
 
 from . import input_driver, vision
 from .engine import DesktopEngine
+from .execution import python_execution_limit
 from .models import IconMatch, Observation, Rect, TextMatch, WindowInfo
 
 
@@ -679,13 +680,13 @@ class PersistentCodeRuntime:
         self._engine.reset_adaptive_cache()
         demo_msg = ""
         if self._engine.demo.active:
-            info = self._engine.demo.stop(build_docx=False)
+            info = self._engine.demo.stop(build_docx=False, mux_audio=False, burn_subtitles=False)
             demo_msg = f" Demo stopped ({info.get('step_count', 0)} steps)."
         self._init_namespace()
         rel_msg = f" Released held inputs: {released}." if released else ""
         return f"CUA runtime reset (namespace cleared, fresh `cua` ready).{rel_msg}{demo_msg}"
 
-    def run(self, code: str, max_images: int = 4) -> RunCodeResult:
+    def run(self, code: str, max_images: int = 4, timeout_s: float = 120.0) -> RunCodeResult:
         t0 = time.perf_counter()
         inspected_texts: list[str] = []
         inspected_images: list[tuple[bytes, str]] = []
@@ -728,7 +729,7 @@ class PersistentCodeRuntime:
         stdout_buf = io.StringIO()
         try:
             tree = ast.parse(code, filename="<desktop_run_code>", mode="exec")
-            with redirect_stdout(stdout_buf):
+            with redirect_stdout(stdout_buf), python_execution_limit(timeout_s):
                 if tree.body and isinstance(tree.body[-1], ast.Expr):
                     last_expr = ast.Expression(tree.body.pop().value)
                     if tree.body:
@@ -747,7 +748,9 @@ class PersistentCodeRuntime:
                 held_inputs=input_driver.get_held_inputs(),
                 elapsed_ms=int((time.perf_counter() - t0) * 1000),
             )
-        except Exception as exc:
+        except BaseException as exc:
+            # User SystemExit/KeyboardInterrupt must not terminate the MCP host.
+            # ExecutionInterrupted also unwinds here and releases held inputs.
             released = input_driver.release_all_held_inputs()
             tb = traceback.format_exc(limit=6)
             return RunCodeResult(
@@ -763,6 +766,12 @@ class PersistentCodeRuntime:
 
 
 API_REFERENCE_DOC = """# windows-computer-use v0.5 `cua` Python API Reference (`desktop_run_code`)
+
+This is synchronous Python, not the DeepSeek Harness native JavaScript cua API.
+Variables persist for this server process; reconnect/restart creates a fresh session.
+desktop_run_code accepts timeout_s (default 120, maximum 600). Cancellation and
+timeouts are cooperative: native/blocking calls must return before interruption.
+This Python environment is not sandboxed. Use one workflow per desktop.
 
 Persistent Python session: variables and `cua` stay alive across calls.
 Use `inspect(*values)` to show ONLY selected text, `Observation`, `TextMatch`/`IconMatch` lists, or `PIL.Image` to the LLM (keeps context tiny!).

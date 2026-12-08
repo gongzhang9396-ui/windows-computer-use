@@ -10,6 +10,7 @@ build/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+*.local.patch.yml
 
 # Secrets & Credentials (NEVER commit)
 .env

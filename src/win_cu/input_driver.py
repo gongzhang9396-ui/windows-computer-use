@@ -278,6 +278,8 @@ def check_safety_guard(
     takeover_threshold_px: int = 90,
 ) -> None:
     """Abort immediately if user hits emergency hotkey, slams mouse to top-left corner, or grabs mouse."""
+    from .execution import checkpoint
+    checkpoint()
     # Emergency hotkey: Ctrl + Alt + Shift + Q or Pause key
     if win32_api.is_key_pressed(0x13):  # VK_PAUSE
         raise EmergencyStopError("Emergency stop triggered via Pause key.")

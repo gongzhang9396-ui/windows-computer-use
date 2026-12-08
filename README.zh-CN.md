@@ -15,7 +15,7 @@
 [![CI](https://github.com/gongzhang9396-ui/windows-computer-use/actions/workflows/ci.yml/badge.svg)](https://github.com/gongzhang9396-ui/windows-computer-use/actions/workflows/ci.yml)
 [![Platform Windows](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6?logo=windows&logoColor=white)](src/win_cu)
 [![MCP Ready](https://img.shields.io/badge/Protocol-MCP-10B981)](src/win_cu/mcp_server.py)
-[![Tests](https://img.shields.io/badge/Unit%20Tests-26%20Passed-22C55E)](tests/test_core.py)
+[![Tests](https://img.shields.io/badge/Tests-35%20Passed-22C55E)](tests/)
 [![Release](https://img.shields.io/badge/Release-v0.5.1-6366F1)](https://github.com/gongzhang9396-ui/windows-computer-use/releases/tag/v0.5.1)
 [![License MIT](https://img.shields.io/badge/License-MIT-F59E0B)](LICENSE)
 [![Glama MCP Server](https://glama.ai/mcp/servers/gongzhang9396-ui/windows-computer-use/badges/score.svg)](https://glama.ai/mcp/servers/gongzhang9396-ui/windows-computer-use)
@@ -87,6 +87,17 @@
 ---
 
 ## 快速开始
+
+### DeepSeek Harness
+
+通过官方 `@deepseek-ai/dsh-mcp-client` 接入，保留全部 16 个工具。安装本项目后生成本机 patch：
+
+```powershell
+.\.venv\Scripts\python.exe -m win_cu.dsh_config --output dsh.local.patch.yml
+npx --yes @deepseek-ai/dsh web --patch ./dsh.local.patch.yml
+```
+
+详见 [Harness 接入指南](docs/deepseek-harness.md) 和 [兼容性改造计划](docs/dsh-compatibility-plan.md)。本项目的 `cua` 是同步 Python API；支持标准 MCP 错误、串行执行和协作取消，截图需要模型支持图像输入。
 
 ### 方式 A：`uvx` 零克隆一键启动（推荐）
 
@@ -181,7 +192,7 @@ python -m unittest discover -s tests -v
 windows-computer-use/
 ├── src/win_cu/               # 核心引擎（Win32 DPI / UIA / WinRT OCR / 持久代码执行 / 可选 Demo 录制）
 ├── plugin/                   # Antigravity / MCP 插件清单、规则与 Skill 定义
-├── tests/                    # 26 项核心单元测试（GitHub Actions CI 自动验证）
+├── tests/                    # 26 项核心测试 + 9 项 Harness 兼容性测试（GitHub Actions CI 自动验证）
 ├── .github/                  # Windows/Linux CI 工作流与 PR/Issue 模板
 ├── CONTRIBUTING.md           # 开源贡献与本地开发指南
 ├── benchmarks/               # 原生 UIA Set-of-Marks OCR 基准测试图
