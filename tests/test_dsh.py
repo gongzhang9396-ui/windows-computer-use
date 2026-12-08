@@ -142,13 +142,17 @@ class TestRuntimeLimits(unittest.TestCase):
 class StdioPeer:
     """A real JSON-RPC peer, independent of MCP SDK client-version differences."""
 
-    def __init__(self, cwd: str):
+    def __init__(self, cwd: str, server_config: dict | None = None):
+        config = server_config or {
+            "command": sys.executable, "args": ["-m", "win_cu.mcp_server"],
+            "env": {"PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"},
+        }
         self.stderr = tempfile.TemporaryFile(mode="w+", encoding="utf-8")
         self.process = subprocess.Popen(
-            [sys.executable, "-m", "win_cu.mcp_server"], cwd=cwd,
+            [config["command"], *config.get("args", [])], cwd=config.get("cwd", cwd),
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.stderr,
             text=True, encoding="utf-8", bufsize=1,
-            env={**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"},
+            env={**os.environ, **config.get("env", {})},
         )
         self.messages = queue.Queue()
         self.next_id = 0

@@ -15,7 +15,7 @@
 [![CI](https://github.com/gongzhang9396-ui/windows-computer-use/actions/workflows/ci.yml/badge.svg)](https://github.com/gongzhang9396-ui/windows-computer-use/actions/workflows/ci.yml)
 [![Platform Windows](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6?logo=windows&logoColor=white)](src/win_cu)
 [![MCP Ready](https://img.shields.io/badge/Protocol-MCP-10B981)](src/win_cu/mcp_server.py)
-[![Tests](https://img.shields.io/badge/Tests-35%20Passed-22C55E)](tests/)
+[![Tests](https://img.shields.io/badge/Tests-46%20Passed-22C55E)](tests/)
 [![Release](https://img.shields.io/badge/Release-v0.5.1-6366F1)](https://github.com/gongzhang9396-ui/windows-computer-use/releases/tag/v0.5.1)
 [![License MIT](https://img.shields.io/badge/License-MIT-F59E0B)](LICENSE)
 [![Glama MCP Server](https://glama.ai/mcp/servers/gongzhang9396-ui/windows-computer-use/badges/score.svg)](https://glama.ai/mcp/servers/gongzhang9396-ui/windows-computer-use)
@@ -87,6 +87,16 @@ Measured live on Windows 10/11 (`1920×1040`) across both native UIA apps (Calcu
 ---
 
 ## Quick Start
+
+### WorkBuddy
+
+After installing this branch into `.venv`, generate a local stdio MCP configuration:
+
+```powershell
+.\.venv\Scripts\python.exe -m win_cu.workbuddy_config --output workbuddy.local.mcp.json
+```
+
+Add the generated server entry to WorkBuddy's custom MCP configuration and enable it in a local task. The profile supports `--image-mode text`, a 20-second default Python execution budget, and merging existing configurations while preserving other servers. See the [WorkBuddy guide and validation results](docs/workbuddy.md). Protocol and client-library checks pass; application UI and model-driven end-to-end validation remain outstanding.
 
 ### DeepSeek Harness
 
@@ -195,7 +205,7 @@ python -m unittest discover -s tests -v
 windows-computer-use/
 ├── src/win_cu/               # Core engine (Win32 DPI / UIA / WinRT OCR / persistent REPL / opt-in demo recorder)
 ├── plugin/                   # Antigravity / MCP plugin manifest, rules, and skill definition
-├── tests/                    # 26 core tests + 9 Harness compatibility tests (verified by GitHub Actions CI)
+├── tests/                    # 26 core + 9 Harness + 11 WorkBuddy tests (verified by GitHub Actions CI)
 ├── .github/                  # Windows/Linux CI workflow and PR/Issue templates
 ├── CONTRIBUTING.md           # Contributor setup & PR workflow guide
 ├── benchmarks/               # Clean UIA Set-of-Marks OCR benchmark image

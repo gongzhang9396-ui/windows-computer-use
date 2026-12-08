@@ -15,7 +15,7 @@
 [![CI](https://github.com/gongzhang9396-ui/windows-computer-use/actions/workflows/ci.yml/badge.svg)](https://github.com/gongzhang9396-ui/windows-computer-use/actions/workflows/ci.yml)
 [![Platform Windows](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6?logo=windows&logoColor=white)](src/win_cu)
 [![MCP Ready](https://img.shields.io/badge/Protocol-MCP-10B981)](src/win_cu/mcp_server.py)
-[![Tests](https://img.shields.io/badge/Tests-35%20Passed-22C55E)](tests/)
+[![Tests](https://img.shields.io/badge/Tests-46%20Passed-22C55E)](tests/)
 [![Release](https://img.shields.io/badge/Release-v0.5.1-6366F1)](https://github.com/gongzhang9396-ui/windows-computer-use/releases/tag/v0.5.1)
 [![License MIT](https://img.shields.io/badge/License-MIT-F59E0B)](LICENSE)
 [![Glama MCP Server](https://glama.ai/mcp/servers/gongzhang9396-ui/windows-computer-use/badges/score.svg)](https://glama.ai/mcp/servers/gongzhang9396-ui/windows-computer-use)
@@ -87,6 +87,16 @@
 ---
 
 ## 快速开始
+
+### WorkBuddy
+
+安装本分支到 `.venv` 后，生成 WorkBuddy 的本地 stdio MCP 配置：
+
+```powershell
+.\.venv\Scripts\python.exe -m win_cu.workbuddy_config --output workbuddy.local.mcp.json
+```
+
+将生成的服务条目加入 WorkBuddy 自定义 MCP 配置，并在本地任务中启用。支持 `--image-mode text` 纯文本模式、20 秒默认 Python 执行预算和保留其他服务的配置合并。详见 [WorkBuddy 接入指南及验证记录](docs/workbuddy.md)。已验证 MCP 协议和客户端库；应用界面及模型端到端联调尚未完成。
 
 ### DeepSeek Harness
 
@@ -192,7 +202,7 @@ python -m unittest discover -s tests -v
 windows-computer-use/
 ├── src/win_cu/               # 核心引擎（Win32 DPI / UIA / WinRT OCR / 持久代码执行 / 可选 Demo 录制）
 ├── plugin/                   # Antigravity / MCP 插件清单、规则与 Skill 定义
-├── tests/                    # 26 项核心测试 + 9 项 Harness 兼容性测试（GitHub Actions CI 自动验证）
+├── tests/                    # 26 项核心 + 9 项 Harness + 11 项 WorkBuddy 测试（GitHub Actions CI 自动验证）
 ├── .github/                  # Windows/Linux CI 工作流与 PR/Issue 模板
 ├── CONTRIBUTING.md           # 开源贡献与本地开发指南
 ├── benchmarks/               # 原生 UIA Set-of-Marks OCR 基准测试图

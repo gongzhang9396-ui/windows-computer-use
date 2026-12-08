@@ -20,6 +20,9 @@ from mcp.types import ImageContent, TextContent
 
 from .models import Observation
 from .mcp_dispatch import DesktopDispatcher
+from .mcp_settings import MCPSettings
+
+_settings = MCPSettings.from_env()
 
 if sys.platform == "win32":
     from .code_runtime import API_REFERENCE_DOC, PersistentCodeRuntime
@@ -50,13 +53,14 @@ mcp = MCPServer(
         "Use `desktop_demo` (or `cua.demo`) to record human-paced tutorials with cubic Bezier mouse glides, "
         "StackShot-style red-box numbered screenshots, SRT subtitles, Word manuals, and optional ffmpeg MP4. "
         "Physical kill-switch: move mouse to top-left corner or press Pause / Ctrl+Alt+Shift+Q."
-        " This server's cua API is synchronous Python, not Harness native JavaScript. "
+        " This server's cua API is synchronous Python; use its own API reference rather than a client's native computer-use API. "
         "First call desktop_run_code(get_api_reference=True). Prefer UIA/OCR text grounding, "
         "explicit coordinate spaces and verification after changes. Use include_image=False "
         "for text-only models; screenshots require image input support. Python variables and "
         "target windows are shared within this server process and reset on restart. Run only "
         "one workflow per desktop. Calls are serialized; cancellation/timeouts are cooperative "
         "and cannot interrupt a blocking native call until it returns. Python is not sandboxed."
+        + _settings.instructions
     ),
 )
 
@@ -86,16 +90,28 @@ def _obs_to_blocks(
     uia_diff_only: bool = False,
     include_image: bool = True,
 ) -> list[TextContent | ImageContent]:
+    text_mode = include_image and _settings.image_mode == "text"
+    include_image = include_image and not text_mode
     if include_image and not obs.unchanged and obs.annotated_image_bytes is None:
         _engine.ensure_observation_bytes(obs)
     body = _engine.format_observation_text(obs, uia_diff_only=uia_diff_only)
     text = f"{prefix}\n{body}" if prefix else body
     blocks: list[TextContent | ImageContent] = [TextContent(type="text", text=text)]
+    if text_mode:
+        blocks.append(_image_omitted())
     if include_image and obs.annotated_image_bytes and not obs.unchanged:
         mime = "image/png" if obs.image_format == "png" else "image/jpeg"
         b64 = base64.b64encode(obs.annotated_image_bytes).decode("ascii")
         blocks.append(ImageContent(type="image", data=b64, mimeType=mime))
     return blocks
+
+
+def _image_omitted() -> TextContent:
+    return TextContent(
+        type="text",
+        text="[IMAGE_OMITTED] WIN_CU_IMAGE_MODE=text: image output is disabled. "
+        "Use UIA/OCR text or inspect textual values; image pixels have not been provided.",
+    )
 
 
 def _post_action_blocks(
@@ -630,7 +646,7 @@ def desktop_clipboard(
 def desktop_run_code(
     code: str = "",
     get_api_reference: bool = False,
-    timeout_s: float = 120.0,
+    timeout_s: float = _settings.code_timeout_s,
 ) -> list[TextContent | ImageContent]:
     """Run persistent Python code with the pre-loaded `cua` desktop automation object (DeepSeek-style PTC).
 
@@ -640,11 +656,12 @@ def desktop_run_code(
     On error, all held keys/mouse buttons are automatically released in reverse order.
     Pass `get_api_reference=True` to print the concise `cua` Python API cheat sheet.
     timeout_s: Cooperative Python execution budget, greater than 0 and at most 600 seconds.
-        Defaults to 120; native blocking calls cannot be interrupted until they return.
+        Default comes from WIN_CU_CODE_TIMEOUT_S (120 if unset); see the tool schema.
+        Native blocking calls cannot be interrupted until they return.
     """
     try:
         if get_api_reference or not code.strip():
-            return [TextContent(type="text", text=API_REFERENCE_DOC)]
+            return [TextContent(type="text", text=API_REFERENCE_DOC + "\n\nMCP session settings:" + _settings.instructions)]
 
         res = _runtime.run(code, timeout_s=timeout_s)
         parts: list[str] = []
@@ -667,7 +684,9 @@ def desktop_run_code(
         if not res.ok:
             raise ToolError("\n".join(parts))
         blocks: list[TextContent | ImageContent] = [TextContent(type="text", text="\n".join(parts))]
-        for img_bytes, mime in res.inspected_images:
+        if res.inspected_images and _settings.image_mode == "text":
+            blocks.append(_image_omitted())
+        for img_bytes, mime in res.inspected_images if _settings.image_mode == "inline" else ():
             b64 = base64.b64encode(img_bytes).decode("ascii")
             blocks.append(ImageContent(type="image", data=b64, mimeType=mime))
         return blocks
