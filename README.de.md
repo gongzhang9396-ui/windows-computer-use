@@ -14,8 +14,8 @@
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
 [![Platform Windows](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6?logo=windows&logoColor=white)](src/win_cu)
 [![MCP Ready](https://img.shields.io/badge/Protocol-MCP-10B981)](src/win_cu/mcp_server.py)
-[![Tests](https://img.shields.io/badge/Unit%20Tests-23%20Passed-22C55E)](tests/test_core.py)
-[![Release](https://img.shields.io/badge/Release-v0.5.0-6366F1)](https://github.com/gongzhang9396-ui/windows-computer-use/releases/tag/v0.5.0)
+[![Tests](https://img.shields.io/badge/Unit%20Tests-26%20Passed-22C55E)](tests/test_core.py)
+[![Release](https://img.shields.io/badge/Release-v0.5.1-6366F1)](https://github.com/gongzhang9396-ui/windows-computer-use/releases/tag/v0.5.1)
 [![License MIT](https://img.shields.io/badge/License-MIT-F59E0B)](LICENSE)
 [![Glama MCP Server](https://glama.ai/mcp/servers/gongzhang9396-ui/windows-computer-use/badges/score.svg)](https://glama.ai/mcp/servers/gongzhang9396-ui/windows-computer-use)
 

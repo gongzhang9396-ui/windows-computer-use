@@ -24,12 +24,17 @@ DWMWA_EXTENDED_FRAME_BOUNDS = 9
 DWMWA_CLOAKED = 14
 MONITOR_DEFAULTTONEAREST = 2
 WM_CLOSE = 0x0010
+WM_SYSCOMMAND = 0x0112
+SC_RESTORE = 0xF120
 WM_IME_CONTROL = 0x0283
 IMC_SETOPENSTATUS = 0x0006
 SMTO_ABORTIFHUNG = 0x0002
+OFFSCREEN_COORD_THRESHOLD = -10000
 
 GW_OWNER = 4
 HWND_TOP = 0
+
+WS_EX_LAYERED = 0x00080000
 
 SM_XVIRTUALSCREEN = 76
 SM_YVIRTUALSCREEN = 77
@@ -99,6 +104,12 @@ user32.EnumWindows.argtypes = [
     wintypes.LPARAM,
 ]
 user32.EnumWindows.restype = wintypes.BOOL
+user32.EnumChildWindows.argtypes = [
+    wintypes.HWND,
+    ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM),
+    wintypes.LPARAM,
+]
+user32.EnumChildWindows.restype = wintypes.BOOL
 user32.IsWindowVisible.argtypes = [wintypes.HWND]
 user32.IsWindowVisible.restype = wintypes.BOOL
 user32.IsIconic.argtypes = [wintypes.HWND]
@@ -744,8 +755,176 @@ def get_foreground_window_info() -> WindowInfo | None:
     return get_window_info(fg, fg_hwnd=fg) if fg else None
 
 
+def list_child_windows(hwnd: int) -> list[dict[str, object]]:
+    """Fast (< 0.3 ms) Win32 child window snapshot via EnumChildWindows (zero COM/UIA)."""
+    if not hwnd or not user32.IsWindow(hwnd):
+        return []
+    children: list[dict[str, object]] = []
+    cb_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+    def _child_cb(ch_hwnd, _lparam):
+        ch = int(ch_hwnd)
+        vis = bool(user32.IsWindowVisible(ch))
+        r = RECT()
+        rect = Rect(0, 0, 0, 0)
+        if user32.GetWindowRect(ch, ctypes.byref(r)):
+            rect = Rect(r.left, r.top, r.right, r.bottom)
+        ex_style = int(user32.GetWindowLongW(ch, GWL_EXSTYLE))
+        cls = get_window_class(ch)
+        children.append(
+            {
+                "hwnd": ch,
+                "class_name": cls,
+                "rect": rect,
+                "visible": vis,
+                "ex_style": ex_style,
+                "is_layered": bool(ex_style & WS_EX_LAYERED),
+                "is_transparent": bool(ex_style & WS_EX_TRANSPARENT),
+            }
+        )
+        return True
+
+    try:
+        user32.EnumChildWindows(hwnd, cb_type(_child_cb), 0)
+    except Exception:
+        return []
+    return children
+
+
+def find_offscreen_render_children(hwnd: int) -> list[dict[str, object]]:
+    """Detect visible hardware/render child windows stuck offscreen (< -10000) while parent is on-screen.
+
+    Catches dual-layer frameworks (e.g. Qt5 + Direct3D layered render subwindows like WeChat 4's
+    MMUIRenderSubWindowHW) where raw ShowWindow/SetWindowPos brings the outer frame on-screen
+    without waking the app's tray state machine, leaving DWM displaying a frozen ghost bitmap.
+    """
+    if not hwnd or not user32.IsWindow(hwnd) or user32.IsIconic(hwnd):
+        return []
+    parent_rect = get_window_rect(hwnd)
+    if (
+        not parent_rect.is_valid
+        or parent_rect.left <= OFFSCREEN_COORD_THRESHOLD
+        or parent_rect.top <= OFFSCREEN_COORD_THRESHOLD
+    ):
+        return []
+
+    desynced: list[dict[str, object]] = []
+    for ch in list_child_windows(hwnd):
+        if not ch["visible"]:
+            continue
+        r: Rect = ch["rect"]  # type: ignore[assignment]
+        if r.width < 80 or r.height < 80:
+            continue
+        if r.left <= OFFSCREEN_COORD_THRESHOLD or r.top <= OFFSCREEN_COORD_THRESHOLD:
+            desynced.append(ch)
+    return desynced
+
+
+_ZERO_UIA_GPU_CLASSES = frozenset(
+    {
+        "UnrealWindow",
+        "GHOST_WindowClass",
+        "UnityWndClass",
+        "SDL_app",
+        "GLFW30",
+    }
+)
+
+
+def is_fragile_uia_window(
+    hwnd: int,
+    class_name: str | None = None,
+    parent_class: str | None = None,
+) -> tuple[bool, str]:
+    """Zero-COM Win32 check (< 0.2 ms) for self-drawn GPU or Qt5 layered-render shells.
+
+    Prevents cross-process UIA COM traversal from wasting time on known zero-UIA GPU engines or
+    scrambling Qt5 + Direct3D/XWeb accessibility/focus state (e.g. Qt515*QWindowIcon).
+    Standard Win32 dialogs (#32770), WPF, UWP, Office, Explorer, and normal browsers always return False.
+    """
+    cls = (class_name if class_name is not None else (get_window_class(hwnd) if hwnd else "")).strip()
+    if not cls or cls in ("#32770", "Progman", "WorkerW"):
+        return False, ""
+
+    if cls in _ZERO_UIA_GPU_CLASSES:
+        return True, f"zero-uia-gpu:{cls}"
+
+    if cls.startswith("MMUIRenderSubWindow"):
+        return True, f"layered-d3d-render:{cls}"
+
+    # Qt 5.15 QWindow shells (e.g. Qt51514QWindowIcon) or any Qt5 QWindow hosting a layered D3D render child
+    if cls.startswith("Qt5") and "QWindow" in cls:
+        if cls.startswith("Qt515"):
+            return True, f"qt5-custom-render:{cls}"
+        if hwnd and user32.IsWindow(hwnd):
+            for ch in list_child_windows(hwnd):
+                ch_cls = str(ch.get("class_name") or "")
+                ch_rect: Rect = ch["rect"]  # type: ignore[assignment]
+                if ch_cls.startswith("MMUIRenderSubWindow") or (
+                    ch.get("is_layered") and ch_rect.width >= 120 and ch_rect.height >= 120
+                ):
+                    return True, f"qt5-layered-child:{cls}/{ch_cls}"
+
+    # Embedded XWeb/CEF child inside a Qt5 host (never skips standalone Chrome/Edge/VS Code!)
+    if cls == "Chrome_WidgetWin_0" and parent_class and parent_class.startswith("Qt5"):
+        return True, f"qt5-embedded-web:{cls}"
+
+    return False, ""
+
+
+def _restore_window_safely(hwnd: int) -> bool:
+    """Restore a minimized/offscreen window via WM_SYSCOMMAND(SC_RESTORE) first so tray/D3D apps wake cleanly."""
+    if not hwnd or not user32.IsWindow(hwnd):
+        return False
+
+    def _is_parked() -> bool:
+        if user32.IsIconic(hwnd):
+            return True
+        r = get_window_rect(hwnd)
+        return bool(
+            r.is_valid
+            and (r.left <= OFFSCREEN_COORD_THRESHOLD or r.top <= OFFSCREEN_COORD_THRESHOLD)
+        )
+
+    # 1. Prefer WM_SYSCOMMAND + SC_RESTORE (mirrors clicking the taskbar icon so Qt5/tray apps
+    #    run their own restore state machine and bring hardware render sub-windows on-screen too).
+    if _is_parked():
+        result = ctypes.c_size_t(0)
+        try:
+            user32.SendMessageTimeoutW(
+                hwnd,
+                WM_SYSCOMMAND,
+                SC_RESTORE,
+                0,
+                SMTO_ABORTIFHUNG,
+                500,
+                ctypes.byref(result),
+            )
+        except Exception:
+            user32.PostMessageW(hwnd, WM_SYSCOMMAND, SC_RESTORE, 0)
+
+        deadline = time.perf_counter() + 0.22
+        while time.perf_counter() < deadline:
+            if not _is_parked():
+                break
+            time.sleep(0.03)
+
+    # 2. Fallback to ShowWindow(SW_RESTORE) only if still iconic/offscreen
+    if _is_parked():
+        user32.ShowWindow(hwnd, SW_RESTORE)
+        time.sleep(0.06)
+
+    # 3. If parent came on-screen but a visible render child stayed parked at < -10000,
+    #    give one gentle SC_RESTORE nudge so the app can resync its hardware render child.
+    if find_offscreen_render_children(hwnd):
+        user32.PostMessageW(hwnd, WM_SYSCOMMAND, SC_RESTORE, 0)
+        time.sleep(0.12)
+
+    return not _is_parked()
+
+
 def focus_window(hwnd: int, action: str = "focus") -> bool:
-    """Bring a window to foreground reliably with strict GetForegroundWindow verification."""
+    """Bring a window to foreground reliably with safe WM_SYSCOMMAND restore & strict FG verification."""
     enable_dpi_awareness()
     if not hwnd or not user32.IsWindow(hwnd):
         return False
@@ -753,10 +932,24 @@ def focus_window(hwnd: int, action: str = "focus") -> bool:
     if action == "minimize":
         user32.ShowWindow(hwnd, SW_MINIMIZE)
         return True
+
+    r_before = get_window_rect(hwnd)
+    is_parked = bool(
+        user32.IsIconic(hwnd)
+        or (
+            r_before.is_valid
+            and (
+                r_before.left <= OFFSCREEN_COORD_THRESHOLD
+                or r_before.top <= OFFSCREEN_COORD_THRESHOLD
+            )
+        )
+    )
     if action == "maximize":
+        if is_parked:
+            _restore_window_safely(hwnd)
         user32.ShowWindow(hwnd, SW_SHOWMAXIMIZED)
-    elif action == "restore" or user32.IsIconic(hwnd):
-        user32.ShowWindow(hwnd, SW_RESTORE)
+    elif action == "restore" or is_parked:
+        _restore_window_safely(hwnd)
 
     if int(user32.GetForegroundWindow() or 0) == hwnd:
         return True
@@ -772,6 +965,9 @@ def focus_window(hwnd: int, action: str = "focus") -> bool:
     cur_tid = kernel32.GetCurrentThreadId()
     target_tid = user32.GetWindowThreadProcessId(hwnd, None)
 
+    has_render_desync = bool(find_offscreen_render_children(hwnd))
+    still_iconic = bool(user32.IsIconic(hwnd))
+
     attached_fg = False
     attached_target = False
     try:
@@ -779,17 +975,19 @@ def focus_window(hwnd: int, action: str = "focus") -> bool:
             attached_fg = bool(user32.AttachThreadInput(cur_tid, fg_tid, True))
         if target_tid and target_tid != cur_tid and target_tid != fg_tid:
             attached_target = bool(user32.AttachThreadInput(cur_tid, target_tid, True))
-        user32.SetWindowPos(
-            hwnd,
-            HWND_TOP,
-            0,
-            0,
-            0,
-            0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW,
-        )
+        # Avoid blindly force-showing an iconic/desynced custom-render shell with SetWindowPos/SW_SHOW
+        if not still_iconic and not has_render_desync:
+            user32.SetWindowPos(
+                hwnd,
+                HWND_TOP,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW,
+            )
+            user32.ShowWindow(hwnd, SW_SHOW)
         user32.BringWindowToTop(hwnd)
-        user32.ShowWindow(hwnd, SW_SHOW)
         user32.SetForegroundWindow(hwnd)
     finally:
         if attached_target:

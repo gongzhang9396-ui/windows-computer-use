@@ -14,8 +14,8 @@
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
 [![Platform Windows](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6?logo=windows&logoColor=white)](src/win_cu)
 [![MCP Ready](https://img.shields.io/badge/Protocol-MCP-10B981)](src/win_cu/mcp_server.py)
-[![Tests](https://img.shields.io/badge/Unit%20Tests-23%20Passed-22C55E)](tests/test_core.py)
-[![Release](https://img.shields.io/badge/Release-v0.5.0-6366F1)](https://github.com/gongzhang9396-ui/windows-computer-use/releases/tag/v0.5.0)
+[![Tests](https://img.shields.io/badge/Unit%20Tests-26%20Passed-22C55E)](tests/test_core.py)
+[![Release](https://img.shields.io/badge/Release-v0.5.1-6366F1)](https://github.com/gongzhang9396-ui/windows-computer-use/releases/tag/v0.5.1)
 [![License MIT](https://img.shields.io/badge/License-MIT-F59E0B)](LICENSE)
 [![Glama MCP Server](https://glama.ai/mcp/servers/gongzhang9396-ui/windows-computer-use/badges/score.svg)](https://glama.ai/mcp/servers/gongzhang9396-ui/windows-computer-use)
 
@@ -49,7 +49,8 @@
    - **原生 WinRT 中文 OCR + 深色放大兜底（`v0.4.0`）+ 零 OpenCV 图标模板匹配（`v0.5.0`）**：`desktop_find_text` / `desktop_click_text` / `desktop_wait_text` 本地找字点击**零图像 Token 消耗**（未命中自动 2.5×–3.0× 高对比/分块重扫）；针对无文字纯图标按钮（▶/■/`+`/工具栏图标），`cua.find_icon` / `cua.click_icon` / `cua.crop_template` 支持 `cv2 → numpy → 纯 Pillow` 自动降级 ZNCC 匹配（`400×100` ROI 约 28 ms，零新增依赖）。
 2. **DeepSeek 风格持久化代码执行（`desktop_run_code`）+ `v0.5.0` 通用稳健与极速原语**
    - 把 `cua` 对象注入持久 Python REPL，支持循环、条件判断、状态等待、多软件切换，**把原本 20 轮 LLM 往返压缩成 1 轮调用**；配合 `inspect()` 按需投影少量关键文本/ROI 截图，彻底告别上下文爆炸。
-   - **焦点强校验 + 安全关窗 + 零 OCR 弹窗防护（`v0.5.0`）**：`cua.focus(..., strict=True)` 强制校验真实前台句柄并自动 `AttachThreadInput` 重试（被遮挡时回报 `covered_by_title`）；`cua.close_window()` 通过 `WM_CLOSE` 安全关窗；`cua.handle_modal()` 无弹窗时纯 Win32 探测仅 **~1.4 ms（0 OCR / 0 截图）**。
+   - **焦点强校验 + 安全唤醒防渲染脱节（`v0.5.1`）+ 零 OCR 弹窗防护**：唤醒最小化/离屏窗口时优先发 `WM_SYSCOMMAND(SC_RESTORE)`（模拟点击任务栏图标，避免直接 `ShowWindow` 导致微信 4 等 Qt5+D3D 双层托盘软件外框与子渲染层空间脱节），唤醒后自动检测可见子渲染层是否仍停在 `< -10000` 并上报 `RENDER_DESYNC`；同时强制校验真实前台句柄（被遮挡回报 `covered_by_title`）、安全 `WM_CLOSE` 关窗，以及无弹窗时仅 **~1.4 ms（0 OCR / 0 截图）** 的 `handle_modal()`。
+   - **零 COM 探测自动 UIA 降级（`v0.5.1`）**：对 `Qt515*QWindow*`、带分层 D3D 子窗的 Qt5 壳、Qt5 内嵌 `Chrome_WidgetWin_0` 以及 `UnrealWindow`/`GHOST_WindowClass`/`UnityWndClass` 等零 UIA 自绘引擎在**第 0 次即直接跳过深度 UIA COM 遍历**（避免戳坏 Qt5 焦点/COM 状态），无缝降级到 WinRT OCR + `click_px`/图标匹配，同时完整保留系统 `#32770` 对话框扫描。
    - **`~20 ms` 极速抓屏 + 局部区域等待 + 纯 Win32 相对鼠标（`v0.5.0`）**：`cua.observe(include_uia=False, include_ocr="never")` 1920×1040 实测仅 **~20.6 ms**（带 `.jpg` 落盘 ~30.1 ms）；`cua.wait_region_change()` / `cua.wait_region_settle()` 全面替代 `sleep()` 且不受任务栏跳动干扰；`cua.mouse_move_rel(dx, dy)` 以纯 Win32 `MOUSEEVENTF_MOVE` 支持 3D 视口旋转、CAD 轨道、游戏与远程桌面相对指针。
    - 报错时自动逆序释放按住的键鼠状态，并内置物理 Kill-Switch（鼠标甩左上角 / `Pause` / `Ctrl+Alt+Shift+Q`）随时人工接管。
 3. **完整中文 & Unicode 输入**：`SendInput(KEYEVENTF_UNICODE)` + 剪贴板快照无损粘贴，长路径与中文参数稳定落盘不乱码。

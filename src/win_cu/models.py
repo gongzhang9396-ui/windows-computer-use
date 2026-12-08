@@ -128,6 +128,8 @@ class WindowInfo:
     is_tooltip: bool = False
     covered_by_title: str = ""
     covered_by_hwnd: int = 0
+    render_desync_detected: bool = False
+    render_desync_detail: str = ""
 
     def compact_line(self) -> str:
         flags: list[str] = []
@@ -144,6 +146,8 @@ class WindowInfo:
         if self.covered_by_hwnd and not self.is_foreground:
             cov = self.covered_by_title[:32] + ("…" if len(self.covered_by_title) > 32 else "")
             flags.append(f'COVERED_BY="{cov}"({self.covered_by_hwnd})')
+        if self.render_desync_detected:
+            flags.append("RENDER_DESYNC")
         flag_str = f" [{','.join(flags)}]" if flags else ""
         title = self.title[:80] + ("…" if len(self.title) > 80 else "")
         return (

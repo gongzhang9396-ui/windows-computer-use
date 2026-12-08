@@ -42,12 +42,14 @@ class DesktopEngine:
         self.adaptive_uia: bool = True
         self._uia_zero_streaks: dict[tuple[int, str], int] = {}
         self._adaptive_skip_uia: set[tuple[int, str]] = set()
+        self._last_uia_skip_reason: str = ""
         self.demo = DemoRecorder()
 
     def reset_adaptive_cache(self) -> None:
         """Clear learned zero-UIA window heuristics (e.g. on desktop_reset)."""
         self._uia_zero_streaks.clear()
         self._adaptive_skip_uia.clear()
+        self._last_uia_skip_reason = ""
 
     def _filter_uia_targets(
         self,
@@ -55,13 +57,39 @@ class DesktopEngine:
         scan_targets: list[tuple[int, bool]],
         force_uia: bool = False,
     ) -> list[tuple[int, bool]]:
-        """Drop main HWNDs adaptively learned to expose 0 UIA elements, while keeping popups/dialogs."""
+        """Drop fragile Qt5/GPU HWNDs (0 COM probes) and learned zero-UIA HWNDs while keeping native popups."""
+        self._last_uia_skip_reason = ""
         if not self.adaptive_uia or force_uia or win is None:
             return scan_targets
-        key = (win.pid, win.class_name)
-        if key not in self._adaptive_skip_uia:
-            return scan_targets
-        return [(h, is_pop) for (h, is_pop) in scan_targets if is_pop or h != win.hwnd]
+
+        main_cls = win.class_name
+        main_key = (win.pid, main_cls)
+        main_learned_skip = main_key in self._adaptive_skip_uia
+        filtered: list[tuple[int, bool]] = []
+        skip_reasons: list[str] = []
+
+        for h, is_pop in scan_targets:
+            if not is_pop and h == win.hwnd and main_learned_skip:
+                skip_reasons.append(f"learned-zero-uia:{main_cls}")
+                continue
+
+            cls_hint = main_cls if h == win.hwnd else None
+            fragile, reason = win32_api.is_fragile_uia_window(
+                h,
+                class_name=cls_hint,
+                parent_class=(main_cls if is_pop else None),
+            )
+            if fragile:
+                skip_reasons.append(reason)
+                if h == win.hwnd:
+                    self._adaptive_skip_uia.add(main_key)
+                continue
+
+            filtered.append((h, is_pop))
+
+        if skip_reasons:
+            self._last_uia_skip_reason = ", ".join(dict.fromkeys(skip_reasons))
+        return filtered
 
     def _record_uia_probe(
         self,
@@ -166,6 +194,7 @@ class DesktopEngine:
         refreshed = win32_api.get_window_info(win.hwnd) or win
 
         fg_warn = ""
+        desync_warn = ""
         if act in ("focus", "maximize", "restore", "move_resize"):
             fg_hwnd = win32_api.get_foreground_hwnd()
             is_really_fg = fg_hwnd == refreshed.hwnd
@@ -184,6 +213,25 @@ class DesktopEngine:
                     f" WARNING: target window did not reach foreground; "
                     f"covered by hwnd={refreshed.covered_by_hwnd} ({refreshed.covered_by_title!r})."
                 )
+
+            # Guard against dual-layer D3D/Qt5 offscreen render-child desync (frozen DWM ghost shell)
+            desync_children = win32_api.find_offscreen_render_children(refreshed.hwnd)
+            if desync_children:
+                parts = []
+                for ch in desync_children[:3]:
+                    ch_r: Rect = ch["rect"]  # type: ignore[assignment]
+                    parts.append(
+                        f"{ch.get('class_name') or 'child'}@({ch_r.left},{ch_r.top},{ch_r.right},{ch_r.bottom})"
+                    )
+                refreshed.render_desync_detected = True
+                refreshed.render_desync_detail = "; ".join(parts)
+                ok = False
+                desync_warn = (
+                    f" WARNING: RENDER_DESYNC — parent window is on-screen but visible child render layer(s) "
+                    f"[{refreshed.render_desync_detail}] remain parked offscreen (< -10000). "
+                    f"Do NOT click the frozen DWM frame; wake this app via its taskbar/tray icon or global hotkey."
+                )
+
             self.target_hwnd = refreshed.hwnd
             self._last_target_window = refreshed
             if strict and not is_really_fg:
@@ -191,13 +239,19 @@ class DesktopEngine:
                     f"Focus failed (strict=True): target hwnd={refreshed.hwnd} ({refreshed.title!r}) "
                     f"is covered by foreground hwnd={refreshed.covered_by_hwnd} ({refreshed.covered_by_title!r})."
                 )
+            if strict and refreshed.render_desync_detected:
+                raise RuntimeError(
+                    f"Focus aborted (strict=True, RENDER_DESYNC): target hwnd={refreshed.hwnd} ({refreshed.title!r}) "
+                    f"has visible child render layer(s) stuck offscreen [{refreshed.render_desync_detail}]. "
+                    f"Wake the app via its taskbar/tray icon or hotkey instead of raw Win32 restore."
+                )
 
         warn = (
             " WARNING: target process is elevated (Administrator); Windows UIPI blocks input from non-elevated agents."
             if refreshed.uipi_blocked
             else ""
         )
-        return ok, refreshed, f"Window action '{act}' -> {refreshed.compact_line()}{fg_warn}{warn}"
+        return ok, refreshed, f"Window action '{act}' -> {refreshed.compact_line()}{fg_warn}{desync_warn}{warn}"
 
     def close_window(
         self,
@@ -753,11 +807,17 @@ class DesktopEngine:
                 note=f"Screen unchanged (diff={diff_pct}%). Reusing previous observation.",
             )
 
-        # Scan UIA elements (adaptively skips windows proven to expose 0 UIA elements, while still scanning popups)
+        # Scan UIA elements (skips fragile Qt5/GPU shells with 0 COM probes and learned zero-UIA windows)
         elements: list[UIElement] = []
         uia_ms = 0
+        uia_skip_note = ""
         if include_uia and scan_targets:
             effective_targets = self._filter_uia_targets(win, scan_targets)
+            if self._last_uia_skip_reason:
+                uia_skip_note = (
+                    f"UIA auto-downgraded ({self._last_uia_skip_reason}); "
+                    f"use WinRT OCR (click_text/find_text) or click_px/click_icon."
+                )
             if effective_targets:
                 elements, uia_ms = uia_scanner.scan_hwnds(
                     effective_targets,
@@ -800,6 +860,8 @@ class DesktopEngine:
         shot_path.write_bytes(img_bytes)
         self._cleanup_old_shots()
 
+        combined_note = " | ".join(p for p in (clean_note, uia_skip_note) if p)
+
         obs = Observation(
             timestamp=time.time(),
             capture_rect=capture_rect,
@@ -818,7 +880,7 @@ class DesktopEngine:
             diff_percent=diff_pct,
             unchanged=False,
             is_zoomed=is_zoomed,
-            note=clean_note,
+            note=combined_note,
         )
         self.last_observation = obs
         self._last_raw_image = raw_img

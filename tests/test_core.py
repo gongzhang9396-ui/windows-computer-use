@@ -833,6 +833,126 @@ class TestV05GeneralCapabilities(unittest.TestCase):
             self.assertTrue(r.ok, r.error)
             self.assertTrue(any("<ICON>" in t and "play.png" in t for t in r.inspected_texts))
 
+    def test_v051_wm_syscommand_restore_preferred_over_show_window(self) -> None:
+        from unittest import mock
+        from win_cu import win32_api
+
+        iconic_state = {"minimized": True}
+
+        def _fake_send_msg_timeout(_hwnd, msg, wparam, _lparam, _flags, _timeout, _res):
+            if msg == win32_api.WM_SYSCOMMAND and wparam == win32_api.SC_RESTORE:
+                iconic_state["minimized"] = False
+            return 1
+
+        def _fake_is_iconic(_hwnd):
+            return 1 if iconic_state["minimized"] else 0
+
+        def _fake_rect(_hwnd):
+            return Rect(-32000, -32000, -31840, -31972) if iconic_state["minimized"] else Rect(594, 146, 1634, 882)
+
+        with (
+            mock.patch.object(win32_api.user32, "IsWindow", return_value=1),
+            mock.patch.object(win32_api.user32, "IsIconic", side_effect=_fake_is_iconic),
+            mock.patch.object(win32_api, "get_window_rect", side_effect=_fake_rect),
+            mock.patch.object(win32_api.user32, "SendMessageTimeoutW", side_effect=_fake_send_msg_timeout) as smt_mock,
+            mock.patch.object(win32_api.user32, "ShowWindow", return_value=1) as sw_mock,
+            mock.patch.object(win32_api, "find_offscreen_render_children", return_value=[]),
+            mock.patch.object(win32_api.user32, "GetForegroundWindow", return_value=9001),
+        ):
+            ok = win32_api.focus_window(9001, "focus")
+            self.assertTrue(ok)
+            self.assertGreaterEqual(smt_mock.call_count, 1)
+            self.assertEqual(smt_mock.call_args_list[0].args[1], win32_api.WM_SYSCOMMAND)
+            self.assertEqual(smt_mock.call_args_list[0].args[2], win32_api.SC_RESTORE)
+            # Because WM_SYSCOMMAND restored the window cleanly, ShowWindow(SW_RESTORE) was NOT needed!
+            sw_mock.assert_not_called()
+
+    def test_v051_offscreen_render_child_desync_detection_and_strict_abort(self) -> None:
+        from unittest import mock
+        from win_cu import win32_api
+        from win_cu.models import WindowInfo
+
+        wechat_parent = WindowInfo(
+            hwnd=9100, pid=4321, process_name="Weixin.exe", title="微信",
+            class_name="Qt51514QWindowIcon", rect=Rect(594, 146, 1634, 882),
+            is_minimized=False, is_maximized=False, is_foreground=True,
+            is_elevated=False,
+        )
+        stuck_child = {
+            "hwnd": 9101,
+            "class_name": "MMUIRenderSubWindowHW",
+            "rect": Rect(-31992, -32000, -30968, -31272),
+            "visible": True,
+            "ex_style": win32_api.WS_EX_LAYERED | win32_api.WS_EX_TRANSPARENT,
+            "is_layered": True,
+            "is_transparent": True,
+        }
+
+        with (
+            mock.patch.object(win32_api.user32, "IsWindow", return_value=1),
+            mock.patch.object(win32_api.user32, "IsIconic", return_value=0),
+            mock.patch.object(win32_api, "get_window_rect", return_value=wechat_parent.rect),
+            mock.patch.object(win32_api, "list_child_windows", return_value=[stuck_child]),
+        ):
+            desynced = win32_api.find_offscreen_render_children(9100)
+            self.assertEqual(len(desynced), 1)
+            self.assertEqual(desynced[0]["class_name"], "MMUIRenderSubWindowHW")
+
+        eng = DesktopEngine()
+        with (
+            mock.patch.object(eng, "resolve_window", return_value=wechat_parent),
+            mock.patch("win_cu.win32_api.focus_window", return_value=True),
+            mock.patch("win_cu.win32_api.get_window_info", return_value=wechat_parent),
+            mock.patch("win_cu.win32_api.get_foreground_hwnd", return_value=9100),
+            mock.patch("win_cu.win32_api.find_offscreen_render_children", return_value=[stuck_child]),
+        ):
+            ok, win, msg = eng.manage_window(action="focus", hwnd=9100, strict=False)
+            self.assertFalse(ok)
+            self.assertIsNotNone(win)
+            assert win is not None
+            self.assertTrue(win.render_desync_detected)
+            self.assertIn("MMUIRenderSubWindowHW", win.render_desync_detail)
+            self.assertIn("RENDER_DESYNC", win.compact_line())
+            self.assertIn("RENDER_DESYNC", msg)
+
+            with self.assertRaises(RuntimeError) as ctx:
+                eng.manage_window(action="focus", hwnd=9100, strict=True)
+            self.assertIn("RENDER_DESYNC", str(ctx.exception))
+
+    def test_v051_fragile_qt5_and_gpu_uia_auto_downgrade_preserves_dialogs(self) -> None:
+        from unittest import mock
+        from win_cu import win32_api
+        from win_cu.models import WindowInfo
+
+        # Direct class checks (0 COM calls)
+        self.assertTrue(win32_api.is_fragile_uia_window(0, "Qt51514QWindowIcon")[0])
+        self.assertTrue(win32_api.is_fragile_uia_window(0, "UnrealWindow")[0])
+        self.assertTrue(win32_api.is_fragile_uia_window(0, "MMUIRenderSubWindowHW")[0])
+        self.assertTrue(win32_api.is_fragile_uia_window(0, "Chrome_WidgetWin_0", parent_class="Qt51514QWindowIcon")[0])
+
+        # Standard apps, dialogs, and standalone Chromium MUST NOT be skipped
+        self.assertFalse(win32_api.is_fragile_uia_window(0, "#32770")[0])
+        self.assertFalse(win32_api.is_fragile_uia_window(0, "Notepad")[0])
+        self.assertFalse(win32_api.is_fragile_uia_window(0, "ApplicationFrameWindow")[0])
+        self.assertFalse(win32_api.is_fragile_uia_window(0, "Chrome_WidgetWin_1")[0])
+        self.assertFalse(win32_api.is_fragile_uia_window(0, "Chrome_WidgetWin_0", parent_class="Chrome_WidgetWin_1")[0])
+
+        eng = DesktopEngine()
+        wx = WindowInfo(
+            hwnd=9200, pid=4321, process_name="Weixin.exe", title="微信",
+            class_name="Qt51514QWindowIcon", rect=Rect(100, 100, 1100, 800),
+            is_minimized=False, is_maximized=False, is_foreground=True,
+            is_elevated=False,
+        )
+        cls_map = {9200: "Qt51514QWindowIcon", 9201: "Chrome_WidgetWin_0", 9202: "#32770"}
+        with mock.patch("win_cu.win32_api.get_window_class", side_effect=lambda h: cls_map.get(h, "")):
+            # Main Qt51514QWindowIcon and embedded XWeb Chrome_WidgetWin_0 are dropped immediately;
+            # native Save/Open file dialog (#32770) is preserved!
+            kept = eng._filter_uia_targets(wx, [(9200, False), (9201, True), (9202, True)])
+            self.assertEqual(kept, [(9202, True)])
+            self.assertIn("qt5-custom-render", eng._last_uia_skip_reason)
+            self.assertIn("qt5-embedded-web", eng._last_uia_skip_reason)
+
 
 if __name__ == "__main__":
     unittest.main()
