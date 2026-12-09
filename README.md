@@ -15,12 +15,23 @@
 [![CI](https://github.com/gongzhang9396-ui/windows-computer-use/actions/workflows/ci.yml/badge.svg)](https://github.com/gongzhang9396-ui/windows-computer-use/actions/workflows/ci.yml)
 [![Platform Windows](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6?logo=windows&logoColor=white)](src/win_cu)
 [![MCP Ready](https://img.shields.io/badge/Protocol-MCP-10B981)](src/win_cu/mcp_server.py)
-[![Tests](https://img.shields.io/badge/Tests-46%20Passed-22C55E)](tests/)
+[![Tests](https://img.shields.io/badge/Tests-55%20Passed-22C55E)](tests/)
 [![Release](https://img.shields.io/badge/Release-v0.5.1-6366F1)](https://github.com/gongzhang9396-ui/windows-computer-use/releases/tag/v0.5.1)
 [![License MIT](https://img.shields.io/badge/License-MIT-F59E0B)](LICENSE)
 [![Glama MCP Server](https://glama.ai/mcp/servers/gongzhang9396-ui/windows-computer-use/badges/score.svg)](https://glama.ai/mcp/servers/gongzhang9396-ui/windows-computer-use)
 
 ---
+
+## Windows desktop installer (v0.6)
+
+One installer supports Antigravity, WorkBuddy, and DeepSeek Harness, with multiple
+clients selectable during setup. It includes Python and the core dependencies;
+the target PC needs no source checkout. A system tray app controls service
+start/stop/exit, while each MCP connection has isolated Python state and acquires
+exclusive desktop control until `desktop_reset` or disconnect.
+
+See [installation, client settings, and build instructions](docs/desktop-install.md).
+This lean distribution excludes ffmpeg, speech models, and Word export dependencies.
 
 ## 15s Live Showcase (Everyday UIA Apps + Zero-UIA Unreal Engine 5.5)
 
