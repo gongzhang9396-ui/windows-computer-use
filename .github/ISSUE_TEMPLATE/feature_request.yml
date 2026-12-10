@@ -1,0 +1,26 @@
+name: Feature Request
+description: Suggest an improvement, new app compatibility guard, or workflow enhancement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Use Case
+      description: What desktop automation task are you trying to solve?
+      placeholder: e.g., Multi-monitor window snapping on mixed 100%/150% DPI displays...
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: How would you like this to work?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives / Additional Context
+      description: Any workarounds, screenshots, or related Win32/UIA details.
+    validations:
+      required: false

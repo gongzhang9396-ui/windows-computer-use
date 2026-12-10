@@ -1,0 +1,47 @@
+name: Bug Report
+description: Report a crash, freeze, wrong coordinate, or compatibility issue with a Windows app
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! Please include the target app's process name and window class when possible.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Clear description of the bug or unexpected behavior.
+      placeholder: e.g., Focusing minimized App X causes a frozen frame or wrong click offset...
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Open target app ...
+        2. Run `cua.focus(...)` / `desktop_click_text(...)`
+        3. Observe ...
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment (Windows / Python / DPI)
+      placeholder: e.g., Windows 11 24H2, Python 3.12, 150% DPI, v0.5.1
+    validations:
+      required: true
+  - type: input
+    id: target-app
+    attributes:
+      label: Target App & Window Class (optional)
+      placeholder: e.g., Weixin.exe / Qt51514QWindowIcon / elevated?
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs / Traceback
+      render: text
+    validations:
+      required: false

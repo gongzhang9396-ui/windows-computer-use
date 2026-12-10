@@ -95,18 +95,42 @@ class TestWinRTOcr(unittest.TestCase):
     def test_real_desktop_screenshot_ocr(self) -> None:
         if not ocr_engine.is_available():
             self.skipTest("WinRT OCR not available")
+        from winrt.windows.media.ocr import OcrEngine
+
+        langs = [lang.language_tag for lang in OcrEngine.available_recognizer_languages]
+        if not langs:
+            self.skipTest("No WinRT OCR language pack installed on this runner")
+
+        zh_tag = next((tag for tag in langs if tag.lower().startswith("zh")), None)
         shot = Path(__file__).resolve().parent.parent / "benchmarks" / "uia_som_calculator_notepad.jpg"
-        if not shot.exists():
-            self.skipTest("Benchmark screenshot missing")
-        im = Image.open(shot)
-        # Crop left Calculator header region (0%..33% X, 0%..25% Y)
-        w, h = im.size
-        crop_rect = Rect(0, 0, int(w * 0.33), int(h * 0.25))
-        crop = im.crop((crop_rect.left, crop_rect.top, crop_rect.right, crop_rect.bottom))
-        lines, ms = ocr_engine.recognize_image(crop, crop_rect)
-        self.assertGreaterEqual(len(lines), 2)
-        self.assertLess(ms, 2000)
-        hits = ocr_engine.find_query_in_lines(lines, "历史记录")
+        if zh_tag and shot.exists():
+            im = Image.open(shot)
+            # Crop left Calculator header region (0%..33% X, 0%..25% Y)
+            w, h = im.size
+            crop_rect = Rect(0, 0, int(w * 0.33), int(h * 0.25))
+            crop = im.crop((crop_rect.left, crop_rect.top, crop_rect.right, crop_rect.bottom))
+            lines, ms = ocr_engine.recognize_image(crop, crop_rect, language_tag=zh_tag)
+            self.assertGreaterEqual(len(lines), 2)
+            self.assertLess(ms, 2000)
+            hits = ocr_engine.find_query_in_lines(lines, "历史记录")
+            self.assertGreaterEqual(len(hits), 1)
+            return
+
+        # English / non-Chinese Windows runners (e.g. GitHub Actions windows-latest):
+        # verify real WinRT OCR end-to-end on a clean synthetic banner.
+        from PIL import ImageDraw, ImageFont
+
+        banner = Image.new("RGB", (640, 120), (255, 255, 255))
+        draw = ImageDraw.Draw(banner)
+        try:
+            font = ImageFont.truetype("arial.ttf", 48)
+        except Exception:
+            font = ImageFont.load_default()
+        draw.text((24, 30), "WINDOWS COMPUTER USE", fill=(0, 0, 0), font=font)
+        lines, ms = ocr_engine.recognize_image(banner, Rect(0, 0, 640, 120))
+        self.assertGreaterEqual(len(lines), 1)
+        self.assertLess(ms, 3000)
+        hits = ocr_engine.find_query_in_lines(lines, "WINDOWS")
         self.assertGreaterEqual(len(hits), 1)
 
     def test_fuzzy_ocr_matching_and_length_guard(self) -> None:

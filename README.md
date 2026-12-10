@@ -12,6 +12,7 @@
 > Pure desktop control with zero overhead by default — and when you need tutorials or SOP manuals, opt into human-paced video capture, annotated screenshots, voiceover, and Word export on demand.
 
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
+[![CI](https://github.com/gongzhang9396-ui/windows-computer-use/actions/workflows/ci.yml/badge.svg)](https://github.com/gongzhang9396-ui/windows-computer-use/actions/workflows/ci.yml)
 [![Platform Windows](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6?logo=windows&logoColor=white)](src/win_cu)
 [![MCP Ready](https://img.shields.io/badge/Protocol-MCP-10B981)](src/win_cu/mcp_server.py)
 [![Tests](https://img.shields.io/badge/Unit%20Tests-26%20Passed-22C55E)](tests/test_core.py)
@@ -183,7 +184,9 @@ python -m unittest discover -s tests -v
 windows-computer-use/
 ├── src/win_cu/               # Core engine (Win32 DPI / UIA / WinRT OCR / persistent REPL / opt-in demo recorder)
 ├── plugin/                   # Antigravity / MCP plugin manifest, rules, and skill definition
-├── tests/                    # 23 core unit tests
+├── tests/                    # 26 core unit tests (verified by GitHub Actions CI)
+├── .github/                  # Windows/Linux CI workflow and PR/Issue templates
+├── CONTRIBUTING.md           # Contributor setup & PR workflow guide
 ├── benchmarks/               # Clean UIA Set-of-Marks OCR benchmark image
 ├── docs/assets/              # Live showcase screenshots (UIA SoM + Unreal Engine 5.5 + Blender)
 ├── examples/
@@ -198,6 +201,12 @@ windows-computer-use/
 - **No Privilege Escalation**: elevated/UAC windows surface `ADMIN_UIPI_BLOCKED` cleanly — Windows UIPI boundaries are never bypassed.
 - **Zero Secrets in Git**: contains no API keys, private credentials, personal voice recordings, or internal hostnames.
 - **Best-Fit Scope**: excels at desktop forms, menus, tool chains, cross-app workflows, 3D editors, and snap-assisted controls; not intended for freehand pixel-level illustration.
+
+---
+
+## Contributing
+
+Pull requests and issue reports are very welcome! Fork the repo, create a branch, run `python -m unittest discover -s tests -v`, and open a Pull Request against `main` (automated Windows & Linux CI checks run on every PR). See [CONTRIBUTING.md](CONTRIBUTING.md) for local setup and guardrails.
 
 ---
 

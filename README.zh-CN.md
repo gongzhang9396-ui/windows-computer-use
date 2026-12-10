@@ -12,6 +12,7 @@
 > 默认零开销纯粹控电脑；需要录教程 / 出操作手册时，按需一键开启拟人录屏、标注截图、配音与 Word SOP 导出。
 
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
+[![CI](https://github.com/gongzhang9396-ui/windows-computer-use/actions/workflows/ci.yml/badge.svg)](https://github.com/gongzhang9396-ui/windows-computer-use/actions/workflows/ci.yml)
 [![Platform Windows](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6?logo=windows&logoColor=white)](src/win_cu)
 [![MCP Ready](https://img.shields.io/badge/Protocol-MCP-10B981)](src/win_cu/mcp_server.py)
 [![Tests](https://img.shields.io/badge/Unit%20Tests-26%20Passed-22C55E)](tests/test_core.py)
@@ -180,7 +181,9 @@ python -m unittest discover -s tests -v
 windows-computer-use/
 ├── src/win_cu/               # 核心引擎（Win32 DPI / UIA / WinRT OCR / 持久代码执行 / 可选 Demo 录制）
 ├── plugin/                   # Antigravity / MCP 插件清单、规则与 Skill 定义
-├── tests/                    # 23 项核心单元测试
+├── tests/                    # 26 项核心单元测试（GitHub Actions CI 自动验证）
+├── .github/                  # Windows/Linux CI 工作流与 PR/Issue 模板
+├── CONTRIBUTING.md           # 开源贡献与本地开发指南
 ├── benchmarks/               # 原生 UIA Set-of-Marks OCR 基准测试图
 ├── docs/assets/              # README 实机展示截图（UIA SoM + UE 5.5 + Blender）
 ├── examples/
@@ -195,6 +198,12 @@ windows-computer-use/
 - **严禁绕过权限**：遇到提权窗口（UAC / UIPI）时自动上报 `ADMIN_UIPI_BLOCKED`，绝不绕过系统安全边界。
 - **零密钥入库**：仓库不包含任何 API Key、私密凭据、个人录音或内部服务域名。
 - **适用边界**：极擅长桌面软件表单、菜单、工具流、跨软件协同、3D 引擎与配合捕捉（Snapping）的交互操作；不适用于纯像素级自由手绘精修。
+
+---
+
+## 参与贡献
+
+欢迎提交 Issue 或 Pull Request！Fork 本仓库后新建分支修改代码，在本地跑通 `python -m unittest discover -s tests -v` 后即可向 `main` 发起 PR（每次 PR 会自动运行 Windows 单元测试与 Linux MCP Schema 检查）。详见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ---
 

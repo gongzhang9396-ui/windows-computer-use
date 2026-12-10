@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  windows-tests:
+    name: Windows Unit Tests
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install package with demo extras
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[demo]"
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Verify package version & entrypoints
+        run: |
+          python -c "import win_cu, win_cu.mcp_server as m; print('version:', win_cu.__version__, 'tools:', len(m.mcp._tool_manager._tools))"
+
+  linux-schema-smoke:
+    name: Linux MCP Schema Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install package (non-Windows markers check)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+
+      - name: Verify MCP server registers all 16 tools on Linux
+        run: |
+          python -c "import win_cu.mcp_server as m; tools = sorted(m.mcp._tool_manager._tools.keys()); print(f'{len(tools)} tools:', tools); assert len(tools) == 16, f'Expected 16 tools, got {len(tools)}'"
