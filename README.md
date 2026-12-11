@@ -15,7 +15,7 @@
 [![CI](https://github.com/gongzhang9396-ui/windows-computer-use/actions/workflows/ci.yml/badge.svg)](https://github.com/gongzhang9396-ui/windows-computer-use/actions/workflows/ci.yml)
 [![Platform Windows](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6?logo=windows&logoColor=white)](src/win_cu)
 [![MCP Ready](https://img.shields.io/badge/Protocol-MCP-10B981)](src/win_cu/mcp_server.py)
-[![Tests](https://img.shields.io/badge/Tests-55%20Passed-22C55E)](tests/)
+[![Tests](https://img.shields.io/badge/Tests-56%20Passed-22C55E)](tests/)
 [![Release](https://img.shields.io/badge/Release-v0.5.1-6366F1)](https://github.com/gongzhang9396-ui/windows-computer-use/releases/tag/v0.5.1)
 [![License MIT](https://img.shields.io/badge/License-MIT-F59E0B)](LICENSE)
 [![Glama MCP Server](https://glama.ai/mcp/servers/gongzhang9396-ui/windows-computer-use/badges/score.svg)](https://glama.ai/mcp/servers/gongzhang9396-ui/windows-computer-use)
@@ -216,7 +216,7 @@ python -m unittest discover -s tests -v
 windows-computer-use/
 ├── src/win_cu/               # Core engine (Win32 DPI / UIA / WinRT OCR / persistent REPL / opt-in demo recorder)
 ├── plugin/                   # Antigravity / MCP plugin manifest, rules, and skill definition
-├── tests/                    # 26 core + 9 Harness + 11 WorkBuddy tests (verified by GitHub Actions CI)
+├── tests/                    # 27 core + 9 Harness + 11 WorkBuddy + 9 Desktop installer tests (verified by GitHub Actions CI)
 ├── .github/                  # Windows/Linux CI workflow and PR/Issue templates
 ├── CONTRIBUTING.md           # Contributor setup & PR workflow guide
 ├── benchmarks/               # Clean UIA Set-of-Marks OCR benchmark image

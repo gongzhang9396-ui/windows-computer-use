@@ -15,7 +15,7 @@
 [![CI](https://github.com/gongzhang9396-ui/windows-computer-use/actions/workflows/ci.yml/badge.svg)](https://github.com/gongzhang9396-ui/windows-computer-use/actions/workflows/ci.yml)
 [![Platform Windows](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6?logo=windows&logoColor=white)](src/win_cu)
 [![MCP Ready](https://img.shields.io/badge/Protocol-MCP-10B981)](src/win_cu/mcp_server.py)
-[![Tests](https://img.shields.io/badge/Tests-55%20Passed-22C55E)](tests/)
+[![Tests](https://img.shields.io/badge/Tests-56%20Passed-22C55E)](tests/)
 [![Release](https://img.shields.io/badge/Release-v0.5.1-6366F1)](https://github.com/gongzhang9396-ui/windows-computer-use/releases/tag/v0.5.1)
 [![License MIT](https://img.shields.io/badge/License-MIT-F59E0B)](LICENSE)
 [![Glama MCP Server](https://glama.ai/mcp/servers/gongzhang9396-ui/windows-computer-use/badges/score.svg)](https://glama.ai/mcp/servers/gongzhang9396-ui/windows-computer-use)
@@ -208,7 +208,7 @@ python -m unittest discover -s tests -v
 windows-computer-use/
 ├── src/win_cu/               # 核心引擎（Win32 DPI / UIA / WinRT OCR / 持久代码执行 / 可选 Demo 录制）
 ├── plugin/                   # Antigravity / MCP 插件清单、规则与 Skill 定义
-├── tests/                    # 26 项核心 + 9 项 Harness + 11 项 WorkBuddy + 9 项安装版测试（GitHub Actions CI 自动验证）
+├── tests/                    # 27 项核心 + 9 项 Harness + 11 项 WorkBuddy + 9 项安装版测试（GitHub Actions CI 自动验证）
 ├── .github/                  # Windows/Linux CI 工作流与 PR/Issue 模板
 ├── CONTRIBUTING.md           # 开源贡献与本地开发指南
 ├── benchmarks/               # 原生 UIA Set-of-Marks OCR 基准测试图

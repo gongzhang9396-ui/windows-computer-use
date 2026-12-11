@@ -719,17 +719,20 @@ def desktop_demo(
     tts_voice: str | None = None,
     tts_voice_ref: str | None = None,
     wait: bool = True,
+    duration_s: float | None = None,
+    hold_s: float = 0.0,
+    auto_record_actions: bool = True,
     build_docx: bool = True,
     mux_audio: bool = True,
     burn_subtitles: bool = True,
 ) -> list[TextContent]:
-    """Control Human-Like Demo & Narrated Tutorial Recording mode (red-box PNGs, SRT/ASS, MiMo TTS voiceover, Word manual, multi-app MP4).
+    """Control Human-Like Demo & Tutorial Recording mode (red-box PNGs, SRT/ASS, silent captions or MiMo TTS voiceover, Word manual, multi-app MP4).
 
     Args:
-        action: 'start' | 'step' | 'narrate' | 'stop' | 'status'.
-        output_dir: Directory to save clean PNGs, red-box step PNGs, steps.json, subtitles.srt, manual.md, manual.docx, demo_recording.mp4, and demo_narrated.mp4.
+        action: 'start' | 'step' | 'caption' | 'narrate' | 'stop' | 'status'.
+        output_dir: Directory to save clean PNGs, red-box step PNGs, steps.json, subtitles.srt, caption_subtitles.srt/.ass, manual.md, manual.docx, demo_recording.mp4, demo_subtitled.mp4, and demo_narrated.mp4.
         title: Document/tutorial title (for action='start').
-        description: Step caption (action='step') or narration script text (action='narrate').
+        description: Step caption (action='step'), silent explanatory subtitle (action='caption'), or spoken TTS narration script (action='narrate').
         humanize: Enable cubic Bezier smooth cursor movement & human-paced char-by-char typing (default True).
         step_pause_ms: Pause after each demo action for readable video pacing (default 700ms).
         burn_caption: Burn step text bar directly onto annotated PNGs (default False).
@@ -738,9 +741,12 @@ def desktop_demo(
         tts_voice: Optional MiMo TTS voice ('clone' uses saved ref audio, '白桦'/'冰糖'/'茉莉'/'苏打', or 'design').
         tts_voice_ref: Optional path to .mp3/.wav voice sample for Xiaomi MiMo v2.5 voice cloning.
         wait: For action='narrate', whether to wait until the voiceover finishes before returning (default True).
+        duration_s: Optional explicit subtitle duration in seconds for action='caption'.
+        hold_s: Optional pause in seconds after recording a caption so viewers can read it (action='caption').
+        auto_record_actions: Auto-capture step PNGs on every click/type/drag (default True; set False when using curated action='step' milestones).
         build_docx: Auto-generate illustrated Word manual (`manual.docx`) on action='stop' (default True).
         mux_audio: Auto-mix recorded MiMo TTS narrations into `demo_narrated.mp4` on action='stop' (default True).
-        burn_subtitles: Burn crisp Chinese ASS subtitles into `demo_narrated.mp4` (default True).
+        burn_subtitles: Auto-burn crisp Chinese ASS subtitles into `demo_narrated.mp4` (with TTS) or `demo_subtitled.mp4` (without TTS) on action='stop' (default True).
     """
     try:
         act = action.lower().strip()
@@ -758,12 +764,18 @@ def desktop_demo(
                 fps=fps,
                 tts_voice=tts_voice,
                 tts_voice_ref=tts_voice_ref,
+                auto_record_actions=auto_record_actions,
             )
             return [TextContent(type="text", text=msg)]
         if act == "step":
             if not description.strip():
                 raise ValueError("action='step' requires description.")
             msg = _engine.demo_capture_step(description=description, region=region)
+            return [TextContent(type="text", text=msg)]
+        if act == "caption":
+            if not description.strip():
+                raise ValueError("action='caption' requires description (subtitle text).")
+            msg = _engine.demo_caption(text=description, duration_s=duration_s, hold_s=hold_s)
             return [TextContent(type="text", text=msg)]
         if act == "narrate":
             if not description.strip():
@@ -779,7 +791,7 @@ def desktop_demo(
             return [TextContent(type="text", text=json.dumps(info, ensure_ascii=False, indent=2))]
         if act == "status":
             return [TextContent(type="text", text=json.dumps(_engine.demo_status(), ensure_ascii=False, indent=2))]
-        raise ValueError(f"Unknown demo action: {action!r} (expected start|step|narrate|stop|status)")
+        raise ValueError(f"Unknown demo action: {action!r} (expected start|step|caption|narrate|stop|status)")
     except Exception as exc:
         return _err(exc)
 
