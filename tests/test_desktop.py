@@ -75,13 +75,13 @@ class TestDesktopConfig(unittest.TestCase):
     def test_partial_write_failure_rolls_back_other_targets(self):
         from win_cu import desktop_config
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            root = Path(tmp).resolve()
             paths = {"antigravity": root / "a.json", "workbuddy": root / "w.json"}
             paths["antigravity"].write_bytes(b'{"mcpServers":{},"keep":1}')
             before = paths["antigravity"].read_bytes()
             real_write = desktop_config.atomic_write
             def fail_second(path, data):
-                if path == paths["workbuddy"]:
+                if Path(path).resolve() == paths["workbuddy"].resolve():
                     raise OSError("test write failure")
                 real_write(path, data)
             with patch.object(desktop_config, "atomic_write", side_effect=fail_second), self.assertRaises(OSError):
